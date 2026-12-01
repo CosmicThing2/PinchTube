@@ -24,6 +24,8 @@
  *     it is skipped
  *   - keyboard shortcuts, double-tap to seek, swipe gestures for volume and
  *     brightness in fullscreen, and lock-screen / notification controls
+ *   - on a touch screen, hidden controls cannot be pressed: the first tap
+ *     only brings them back, as on YouTube's app
  *   - an optional fade-out on pause, resuming where you left off, and
  *     saving progress every few seconds through the onProgress callback
  *   - the "Stats for nerds" panel (StatsPanel.tsx)
@@ -40,6 +42,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import Hls from 'hls.js';
@@ -74,6 +77,8 @@ import {
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 /** How long the controls stay visible after the last touch or mouse move. */
 const CONTROL_HIDE_MS = 3000;
+/** How long after a tap brings the controls back that clicks are ignored. */
+const REVEAL_GUARD_MS = 400;
 /** How often the position is saved while playing. */
 const PROGRESS_INTERVAL_MS = 10_000;
 /** How far ahead of a sponsor segment to ask the server to prepare where a skip lands. */
@@ -247,6 +252,8 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player(
   const [flash, setFlash] = useState<{ kind: 'play' | 'pause'; id: number } | null>(null);
   const flashTimer = useRef(0);
   const lastTapRef = useRef<{ time: number; side: 'left' | 'right' | null }>({ time: 0, side: null });
+  /** When a touch last brought hidden controls back, so that same tap cannot also press one. */
+  const revealedAtRef = useRef(0);
 
   // A copy in the browser cache beats every other choice: it costs no data at all.
   const hasOffline = offline !== null;
@@ -1131,8 +1138,18 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player(
     if (pointerType === 'mouse') {
       togglePlay();
     } else {
+      if (playing && !controlsVisible) revealedAtRef.current = now;
       setControlsVisible((visible) => !visible);
       armHide();
+    }
+  };
+
+  // On a touch screen, the tap that brings the controls back must not also
+  // land on whatever button has just appeared under the finger.
+  const onSurfaceClickCapture = (event: ReactMouseEvent) => {
+    if (Date.now() - revealedAtRef.current < REVEAL_GUARD_MS) {
+      event.stopPropagation();
+      event.preventDefault();
     }
   };
 
@@ -1277,7 +1294,10 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player(
       ref={containerRef}
       className={`player ${styleScope}${fullscreen ? ' fullscreen' : ''}${
         fsNotice ? ' fs-notice' : ''
-      }${fullscreen && playing && !controlsVisible ? ' hide-cursor' : ''} player-sticky`}
+      }${fullscreen && playing && !controlsVisible ? ' hide-cursor' : ''}${
+        playing && !controlsVisible ? ' controls-hidden' : ''
+      } player-sticky`}
+      onClickCapture={onSurfaceClickCapture}
       onPointerDown={onSurfacePointer}
       onPointerMove={onSurfaceMove}
       onPointerUp={onSurfaceUp}

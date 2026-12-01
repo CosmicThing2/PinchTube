@@ -523,7 +523,8 @@ the media root, so watch progress survives a file being removed and downloaded a
 
 On a phone: tap to show controls, double-tap the left or right half to skip, drag the
 progress bar to scrub; in fullscreen, swipe up and down on the right for volume and on the
-left for brightness.
+left for brightness. While the controls are hidden, a tap only brings them back, so a stray
+touch can never pause the video or jump to another point; tap again to use them.
 
 
 ## Troubleshooting

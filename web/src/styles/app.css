@@ -2053,6 +2053,16 @@ textarea.input {
   pointer-events: auto;
 }
 
+/* On a touch screen, controls that cannot be seen cannot be pressed either:
+   a tap falls through to the picture, which brings them back (Player.tsx).
+   A mouse keeps them live, since hovering already shows them. */
+@media (hover: none) {
+  .player.controls-hidden .player-controls,
+  .player.controls-hidden .player-bigplay {
+    pointer-events: none;
+  }
+}
+
 @media (pointer: coarse) {
   .player.fullscreen.fs-notice .player-controls {
     padding-bottom: 68px;
